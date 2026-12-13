@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>LeafBot Dashboard</title>
+<style>
+:root{
+  --bg:#0F1A14;--card:#17271E;--border:#25402F;--elev:#1F3528;--term:#09120D;
+  --green:#3DDC84;--on-green:#08130C;--red:#FF5D5D;--amber:#FFB84D;--blue:#5CC8FF;
+  --text:#E6F2EA;--muted:#8FA89A;--dim:#5D7A6C;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100%;-webkit-font-smoothing:antialiased}
+button,input,select{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.top{position:sticky;top:0;z-index:20;background:rgba(15,26,20,.93);backdrop-filter:blur(10px);border-bottom:1px solid var(--border);
+  padding:calc(10px + env(safe-area-inset-top,0px)) 16px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.top h1{font-size:19px;font-weight:700;display:flex;align-items:center;gap:8px}
+.badge{font-family:var(--mono);font-size:10px;font-weight:700;padding:2px 7px;border-radius:6px;border:1px solid var(--amber);color:var(--amber);background:rgba(255,184,77,.18);display:none}
+.badge.on{display:inline-block}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;background:var(--elev);border:1px solid var(--border);border-radius:999px;padding:5px 11px;font-family:var(--mono);font-size:12px;font-weight:600;color:var(--muted)}
+.pill.on{color:var(--green)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex-shrink:0}
+.dot.on{background:var(--green);animation:pulse 1.8s ease-in-out infinite}
+.dot.wait{background:var(--amber)}
+@keyframes pulse{0%,100%{transform:scale(.85);opacity:.9}50%{transform:scale(1.25);opacity:1}}
+#alerts{max-width:1280px;margin:0 auto;padding:12px 16px 0;display:flex;flex-direction:column;gap:8px}
+.alert{border-radius:10px;padding:9px 12px;font-size:13px;font-weight:600;display:flex;gap:8px;align-items:flex-start;line-height:1.35}
+.alert.red{background:rgba(255,93,93,.15);border:1px solid rgba(255,93,93,.55);color:var(--red)}
+.alert.amber{background:rgba(255,184,77,.13);border:1px solid rgba(255,184,77,.5);color:var(--amber)}
+.alert.info{background:rgba(92,200,255,.1);border:1px solid rgba(92,200,255,.4);color:var(--blue)}
+.grid{max-width:1280px;margin:0 auto;padding:14px 16px 40px;display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+@media(min-width:900px){.grid{grid-template-columns:1fr 1fr}.span2{grid-column:1/-1}}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px;min-width:0}
+.card h2{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.card h2 small{font-weight:500;color:var(--muted);font-size:12px}
+.cap{font-family:var(--mono);font-size:11px;color:var(--muted);margin:14px 0 8px}
+/* overview */
+.ov-track{position:relative;display:grid;grid-template-columns:repeat(4,1fr);margin-top:18px;padding-bottom:4px}
+.ov-line{position:absolute;left:12.5%;right:12.5%;top:17px;height:4px;background:var(--border);border-radius:2px}
+.ov-node{position:relative;z-index:1;text-align:center;font-family:var(--mono);font-size:11px;color:var(--muted)}
+.ov-node i{display:block;width:22px;height:22px;margin:7px auto 6px;border-radius:50%;background:var(--elev);border:2px solid var(--border)}
+.ov-node.allow i{background:var(--green);border-color:var(--green)}
+.ov-node.deny i{background:var(--amber);border-color:var(--amber)}
+.ov-node.here i{box-shadow:0 0 0 4px rgba(61,220,132,.25)}
+.ov-node b{display:block;color:var(--text);font-size:12px}
+.ov-node em{display:block;font-style:normal;min-height:14px;margin-top:2px}
+.ov-robot{position:absolute;top:-8px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:var(--green);color:var(--on-green);
+  display:flex;align-items:center;justify-content:center;font-size:15px;transition:left .6s ease;z-index:2;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+.ov-state{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;font-size:13px}
+.ov-state b{color:var(--green)}
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.tile{background:var(--elev);border:1px solid var(--border);border-radius:8px;padding:8px;min-width:0}
+.tile span{display:block;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.tile b{font-family:var(--mono);font-size:13px;overflow-wrap:anywhere}
+/* robot */
+.big{text-align:center;margin-top:12px}
+.big .st{font-size:30px;font-weight:800;letter-spacing:3px;color:var(--muted)}
+.big .st.run{color:var(--green)}.big .st.stop{color:var(--amber)}
+.big .dv{font-size:13px;color:var(--muted);margin-top:2px}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.btn{border:none;border-radius:11px;height:54px;font-weight:800;font-size:16px;letter-spacing:1px}
+.btn.start{background:var(--green);color:var(--on-green)}.btn.stop{background:var(--red);color:#fff}
+.aux{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.btn2{height:42px;border-radius:10px;border:1px solid var(--border);background:transparent;font-weight:600;font-size:13px}
+.btn2:hover:not(:disabled){background:var(--elev);border-color:var(--green)}
+.btn2.on{border-color:var(--amber);background:rgba(255,184,77,.12)}
+.sensors{display:flex;justify-content:space-evenly;background:var(--term);border:1px solid var(--border);border-radius:12px;padding:12px 8px}
+.sens{display:flex;flex-direction:column;align-items:center;gap:4px;font-family:var(--mono);font-size:10px;color:var(--muted)}
+.sens i{width:26px;height:26px;border-radius:50%;background:#23352A;border:2px solid var(--border)}
+.sens.on i{background:var(--green);border-color:var(--green);box-shadow:0 0 12px rgba(61,220,132,.55)}
+.sens.on{color:var(--green)}
+.cond{margin-top:10px;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:700;background:rgba(61,220,132,.13);border:1px solid rgba(61,220,132,.45);color:var(--green)}
+.cond.amber{background:rgba(255,184,77,.13);border-color:rgba(255,184,77,.5);color:var(--amber)}
+.cond.red{background:rgba(255,93,93,.13);border-color:rgba(255,93,93,.5);color:var(--red)}
+.motors{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.motor{background:var(--elev);border:1px solid var(--border);border-radius:8px;padding:9px}
+.motor span{font-family:var(--mono);font-size:10px;color:var(--muted)}
+.motor b{display:block;font-family:var(--mono);font-size:15px;color:var(--green)}
+.track{height:7px;border-radius:4px;background:var(--border);overflow:hidden;margin-top:6px}
+.fill{height:100%;width:0;background:var(--green);border-radius:4px;transition:width .25s ease}
+.fill.low{background:var(--red)}
+.pid{display:none;margin-top:12px;background:var(--elev);border:1px solid var(--border);border-radius:10px;padding:12px}
+.pid.open{display:block}
+.sl{margin-bottom:9px}
+.sl .h{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:4px}
+.sl .h b{font-family:var(--mono);color:var(--green)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:6px;background:var(--border);border-radius:3px;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--green);border:2px solid var(--bg)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--green);border:2px solid var(--bg)}
+.small-btn{border:1px solid var(--border);background:var(--elev);border-radius:8px;padding:6px 10px;font-family:var(--mono);font-size:11px;font-weight:700;color:var(--muted)}
+.small-btn.on{border-color:var(--green);color:var(--green);background:rgba(61,220,132,.15)}
+.primary{border:none;background:var(--green);color:var(--on-green);font-weight:700;border-radius:9px;height:40px;padding:0 14px}
+.ghost{border:1px solid var(--border);background:var(--elev);border-radius:9px;height:40px;padding:0 14px;font-weight:600}
+/* tank */
+.tankhead{display:flex;justify-content:space-between;align-items:baseline;margin-top:14px;font-family:var(--mono);font-size:13px}
+.tankhead b{font-size:24px;color:var(--green)}.tankhead.low b{color:var(--red)}
+.tankbar{height:14px;border-radius:7px}
+.pump{margin-top:12px;text-align:center;border-radius:10px;padding:10px;font-weight:800;letter-spacing:2px;font-size:17px;background:var(--elev);border:1px solid var(--border);color:var(--muted)}
+.pump.run{color:var(--on-green);background:var(--green);border-color:var(--green)}
+.pump.warn{color:var(--red);border-color:var(--red);background:rgba(255,93,93,.15)}
+.plant{background:var(--elev);border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:8px}
+.plant .row1{display:flex;justify-content:space-between;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;color:var(--muted);flex-wrap:wrap}
+.plant .row1 strong{color:var(--green);font-size:14px}
+.plant .row1 .wait{color:var(--amber)}
+.plant .ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.plant .btns{display:flex;gap:8px;margin-top:8px}
+.plant .btns button{flex:1;height:34px;border-radius:8px;font-size:12px;font-weight:700}
+.field{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px}
+.inp{width:100%;height:42px;background:var(--term);border:1px solid var(--border);border-radius:10px;padding:0 12px;font-family:var(--mono);font-size:14px;outline:none}
+.inp:focus{border-color:var(--green)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* charts */
+.charts{display:grid;grid-template-columns:1fr;gap:14px;margin-top:10px}
+@media(min-width:760px){.charts{grid-template-columns:1.4fr 1fr}}
+canvas{width:100%;height:180px;display:block;background:var(--term);border:1px solid var(--border);border-radius:10px}
+.note{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.4}
+/* timeline */
+.tl{margin-top:10px;background:var(--term);border:1px solid var(--border);border-radius:10px;padding:8px;min-height:150px;max-height:340px;overflow-y:auto;font-family:var(--mono);font-size:12px;line-height:1.5}
+.ev{display:flex;gap:8px;padding:2px 0;align-items:flex-start}
+.ev .t{color:var(--dim);flex-shrink:0}
+.ev .s{flex-shrink:0;font-size:10px;font-weight:700;padding:1px 6px;border-radius:5px;margin-top:2px}
+.s.robot{background:rgba(92,200,255,.18);color:var(--blue)}.s.tank{background:rgba(61,220,132,.18);color:var(--green)}.s.dash{background:rgba(255,184,77,.18);color:var(--amber)}
+.ev .m{overflow-wrap:anywhere}
+.m.ok{color:var(--green)}.m.warn{color:var(--amber)}.m.err{color:var(--red)}.m.info{color:var(--muted)}
+.empty{color:var(--dim);text-align:center;padding:40px 10px}
+.rowbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+select.inp{height:34px;width:auto;font-size:12px}
+details{margin-top:12px}summary{cursor:pointer;color:var(--muted);font-size:13px}
+pre.help{margin-top:8px;background:var(--term);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:11px;line-height:1.5;white-space:pre-wrap;color:var(--muted)}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--elev);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-top:12px}
+.switch.on{border-color:var(--amber)}
+.switch small{display:block;color:var(--muted);font-size:11px}
+.switch input{width:22px;height:22px;accent-color:var(--amber)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(4px);z-index:50;display:none;align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}
+.mcard{width:100%;max-width:330px;background:var(--card);border:1px solid var(--border);border-radius:18px;padding:18px;text-align:center}
+.dpad{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:14px}
+.dpad .mid{display:flex;gap:12px;align-items:center}
+.dbtn{width:66px;height:66px;border-radius:14px;background:var(--elev);border:1px solid var(--border);color:var(--green);font-size:26px}
+.dbtn.stop{background:var(--red);border:none;color:#fff;border-radius:50%;font-size:20px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(20px);background:#23382C;border:1px solid var(--border);padding:11px 16px;border-radius:10px;
+  font-size:13px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:calc(100vw - 32px)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1>🌿 LeafBot Dashboard <span id="demoBadge" class="badge">DEMO</span></h1>
+  <div class="pills">
+    <div class="pill" id="pillRobot"><span class="dot" id="dotRobot"></span><span id="txtRobot">Robot: offline</span></div>
+    <div class="pill" id="pillTank"><span class="dot" id="dotTank"></span><span id="txtTank">Tank: offline</span></div>
+  </div>
+</header>
+
+<div id="alerts"></div>
+
+<main class="grid">
+
+  <!-- 1. Round overview -->
+  <section class="card span2">
+    <h2>Round overview <small id="ovSub">waiting for data</small></h2>
+    <div class="ov-track" id="ovTrack">
+      <div class="ov-line"></div>
+      <div class="ov-node" data-i="0"><i></i><b>HOME</b><em></em></div>
+      <div class="ov-node" data-i="1"><i></i><b>PLANT 1</b><em></em></div>
+      <div class="ov-node" data-i="2"><i></i><b>PLANT 2</b><em></em></div>
+      <div class="ov-node" data-i="3"><i></i><b>PLANT 3</b><em></em></div>
+      <div class="ov-robot" id="ovRobot" style="left:12.5%;display:none">🌿</div>
+    </div>
+    <div class="ov-state">
+      <span>Robot: <b id="ovState">--</b></span>
+      <span>Time at this stop: <b id="ovAt">--</b></span>
+      <span>This round: <b id="ovRound">--</b></span>
+    </div>
+  </section>
+
+  <!-- left column: robot -->
+  <div class="col">
+    <section class="card">
+      <h2>Robot <small id="robotDevice">LeafBot ESP32</small></h2>
+      <div class="big"><div class="st" id="robotStatus">UNKNOWN</div><div class="dv" id="robotState">--</div></div>
+      <div class="btnrow">
+        <button class="btn start" id="btnStart" disabled>▶ START</button>
+        <button class="btn stop" id="btnStop" disabled>■ STOP</button>
+      </div>
+      <div class="aux">
+        <button class="btn2" id="btnHorn" disabled>Horn</button>
+        <button class="btn2" id="btnLights" disabled>Lights</button>
+        <button class="btn2" id="btnDpad" disabled>D-Pad</button>
+      </div>
+      <div class="tiles">
+        <div class="tile"><span>BATTERY</span><b id="rBatt">--</b></div>
+        <div class="tile"><span>UPTIME</span><b id="rUp">--</b></div>
+        <div class="tile"><span>OBSTACLE</span><b id="rDist">--</b></div>
+        <div class="tile"><span>SPEED (avg PWM)</span><b id="rSpeed">--</b></div>
+        <div class="tile"><span>LAST MARK</span><b id="rPlant">--</b></div>
+        <div class="tile"><span>ROBOT PING</span><b id="rPing">--</b></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Line sensors &amp; motors <button class="small-btn" id="pidToggle">PID Tuner</button></h2>
+      <div class="cap">IR SENSORS</div>
+      <div class="sensors">
+        <div class="sens" id="sL"><i></i>LEFT</div>
+        <div class="sens" id="sC"><i></i>CENTER</div>
+        <div class="sens" id="sR"><i></i>RIGHT</div>
+      </div>
+      <div class="cond" id="cond">No sensor data from the robot yet</div>
+      <div class="motors">
+        <div class="motor"><span>LEFT MOTOR</span><b id="lPwm">--</b><div class="track"><div class="fill" id="lBar"></div></div></div>
+        <div class="motor"><span>RIGHT MOTOR</span><b id="rPwm">--</b><div class="track"><div class="fill" id="rBar"></div></div></div>
+      </div>
+      <div class="pid" id="pidPanel">
+        <div class="sl"><div class="h"><span>Kp</span><b id="kpV">38.0</b></div><input id="kp" type="range" min="0" max="100" step="0.5" value="38"></div>
+        <div class="sl"><div class="h"><span>Kd</span><b id="kdV">9.0</b></div><input id="kd" type="range" min="0" max="50" step="0.5" value="9"></div>
+        <div class="sl"><div class="h"><span>Base speed PWM</span><b id="spV">80 / 255</b></div><input id="sp" type="range" min="40" max="200" step="1" value="80"></div>
+        <button class="primary" id="pidApply" style="width:100%">Apply PID parameters</button>
+      </div>
+    </section>
+  </div>
+
+  <!-- right column: tank -->
+  <div class="col">
+    <section class="card">
+      <h2>Water tank &amp; pump <small id="tankPing">--</small></h2>
+      <div class="tankhead" id="tankHead"><b id="tankMl">-- ml</b><span id="tankPct">--%</span></div>
+      <div class="track tankbar"><div class="fill" id="tankBar"></div></div>
+      <div class="pump" id="pumpBox">PUMP --</div>
+      <div class="tiles">
+        <div class="tile"><span>WATER TODAY</span><b id="tDaily">--</b></div>
+        <div class="tile"><span>LAST DRIP</span><b id="tLast">--</b></div>
+        <div class="tile"><span>SCALE MEASURED</span><b id="tMeasured">--</b></div>
+        <div class="tile"><span>FLOW @100%</span><b id="tFlow">--</b></div>
+        <div class="tile"><span>LAST REQUEST</span><b id="tSince">--</b></div>
+        <div class="tile"><span>TANK Wi-Fi</span><b id="tRssi">--</b></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Water controls <small>amount and pump speed per plant</small></h2>
+      <div id="plantCtl"></div>
+      <div class="two" style="margin-top:12px;align-items:end">
+        <div><label class="field" for="flowIn" style="margin-top:0">Pump flow at 100% speed (ml/s)</label><input id="flowIn" class="inp" type="number" min="0.5" max="50" step="0.01" value="7.14"></div>
+        <button class="ghost" id="flowApply">Set flow</button>
+      </div>
+      <button class="btn2" id="btnPumpStop" style="width:100%;margin-top:12px;border-color:var(--red);color:var(--red)">STOP PUMP NOW</button>
+      <div class="note">A test drip uses the same safety rules as a real robot request, so it can be refused (wait time, tank level, daily limit...).</div>
+    </section>
+  </div>
+
+  <!-- charts -->
+  <section class="card span2">
+    <h2>Charts <small id="chartSub"></small></h2>
+    <div class="charts">
+      <div><div class="cap" style="margin-top:4px">TANK LEVEL (last 30 min)</div><canvas id="chTank"></canvas></div>
+      <div><div class="cap" style="margin-top:4px" id="barTitle">WATER USED</div><canvas id="chBars"></canvas></div>
+    </div>
+    <div class="note" id="roundsNote"></div>
+  </section>
+
+  <!-- timeline -->
+  <section class="card span2">
+    <h2>Timeline: robot &amp; tank events <small id="tlCount"></small></h2>
+    <div class="rowbar">
+      <select id="tlFilter" class="inp"><option value="all">All</option><option value="robot">Robot only</option><option value="tank">Tank only</option></select>
+      <button class="ghost" id="logCopy" style="height:34px">Copy</button>
+      <button class="ghost" id="logDownload" style="height:34px">Download</button>
+      <button class="ghost" id="logClear" style="height:34px">Clear</button>
+    </div>
+    <div class="tl" id="timeline"></div>
+  </section>
+
+  <!-- settings -->
+  <section class="card span2">
+    <h2>Settings</h2>
+    <div class="two">
+      <div><label class="field" for="robotIp">Robot ESP32 IP</label><input id="robotIp" class="inp" placeholder="192.168.1.50" autocomplete="off"></div>
+      <div><label class="field" for="robotKey">Robot shared key</label><input id="robotKey" class="inp" type="password" autocomplete="off"></div>
+      <div><label class="field" for="tankIp">Tank ESP32 IP</label><input id="tankIp" class="inp" placeholder="192.168.1.60" autocomplete="off"></div>
+      <div><label class="field" for="tankKey">Tank shared key</label><input id="tankKey" class="inp" type="password" autocomplete="off"></div>
+    </div>
+    <div class="switch" id="demoCard">
+      <div><b>Demo mode</b><small>Scripted full round with fake data. No hardware needed.</small></div>
+      <input type="checkbox" id="demoSwitch">
+    </div>
+    <button class="primary" id="saveBtn" style="width:100%;margin-top:12px;height:46px">Save &amp; connect</button>
+    <details>
+      <summary>What each ESP32 should send (for adding fields later)</summary>
+<pre class="help">ROBOT  GET /api/status?k=KEY  → JSON. Fields used (all optional except status):
+  status        "RUNNING" | "STOPPED"
+  device        text name
+  battery       percent
+  uptime        seconds
+  leftSensor / centerSensor / rightSensor   0|1   (or L / C / R)
+  plant         last mark passed: 0 = home, 1..3
+  state         text, e.g. "Going to plant 2", "Stopped - obstacle"
+  distance      obstacle distance in cm
+  leftPwm / rightPwm   motor PWM -255..255
+Commands: /start /stop /beep /led?state=on|off /drive?cmd=forward|backward|left|right /set_pid?kp=&ki=&kd=&speed=
+
+TANK   GET /api/status?k=KEY  and  /api/events?k=KEY&since=N   (already in the tank firmware)
+Commands: /api/pump?plant=N[&ml=&speed=]  /api/config?plant=N&ml=&speed=  /api/config?flow=  /api/stop</pre>
+    </details>
+  </section>
+
+</main>
+
+<!-- D-pad -->
+<div id="dpadModal" class="modal"><div class="mcard">
+  <div style="display:flex;justify-content:space-between;align-items:center"><b>Manual jog</b><button class="ghost" id="dpadClose" style="height:32px">Close</button></div>
+  <div class="dpad">
+    <button class="dbtn" data-dir="forward">▲</button>
+    <div class="mid"><button class="dbtn" data-dir="left">◀</button><button class="dbtn stop" id="dpadStop">■</button><button class="dbtn" data-dir="right">▶</button></div>
+    <button class="dbtn" data-dir="backward">▼</button>
+  </div>
+  <div class="note">Sends /drive?cmd=&lt;direction&gt; to the robot</div>
+</div></div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const num = (v, d = null) => { if (v === null || v === undefined || v === '') return d; v = Number(v); return Number.isFinite(v) ? v : d; };
+const clean = (ip) => String(ip || '').trim().replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+const hms = (t) => new Date(t).toTimeString().slice(0, 8);
+const secs = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s >= 60 ? Math.floor(s / 60) + 'm ' + String(s % 60).padStart(2, '0') + 's' : s + ' s'; };
+function store(key, val) { try { localStorage.setItem(key, typeof val === 'string' ? val : JSON.stringify(val)); } catch (_) {} }
+function load(key, dflt) { try { const v = localStorage.getItem(key); return v === null ? dflt : JSON.parse(v); } catch (_) { return dflt; } }
+function loadRaw(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
+
+const REASONS = {
+  ESTOP: 'emergency stop is pressed', BAD_PLANT: 'invalid plant number', BUSY: 'pump already running',
+  NO_SCALE: 'load cell not responding', LOW_WATER: 'tank too low', PLANT_LIMIT: 'plant reached its limit today',
+  WAIT: 'minimum wait since last drip not over', DAILY_LIMIT: 'daily water limit reached', BAD_KEY: 'wrong shared key'
+};
+
+/* ---------------- settings ---------------- */
+const cfg = Object.assign({
+  robotIp: loadRaw('leafbot_ip') || '192.168.1.50', robotKey: loadRaw('leafbot_key') || 'leafbot123',
+  tankIp: loadRaw('leafbot_tank_ip') || '192.168.1.60', tankKey: loadRaw('leafbot_tank_key') || loadRaw('leafbot_key') || 'leafbot123',
+  demo: loadRaw('leafbot_sim_mode') === 'true', kp: 38, kd: 9, speed: 80
+}, load('lb2_cfg', {}));
+
+/* ---------------- state ---------------- */
+const S = {
+  robot: { online: false, busy: false, info: null, ping: null, err: '', lights: false, everOnline: false },
+  tank: { online: false, busy: false, status: null, nextSeq: 0, seen: {}, ping: null, err: '', initial: true, lastSample: 0 },
+  pos: { plant: null, since: Date.now() },
+  infer: { plant: null, t: 0 },
+  result: [null, null, null, null],
+  round: { active: false, startMl: 0, startT: 0 },
+  rounds: load('lb2_rounds', []),
+  samples: load('lb2_samples', []),
+  log: [],
+  touched: [false, false, false, false],
+  dirty: false
+};
+
+/* ---------------- timeline ---------------- */
+function logEv(src, level, text) {
+  S.log.unshift({ t: Date.now(), src, level, text });
+  if (S.log.length > 300) S.log.length = 300;
+  schedule();
+}
+let toastTimer = null;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ---------------- network ---------------- */
+async function api(dev, path) {
+  const ip = clean(dev === 'robot' ? cfg.robotIp : cfg.tankIp);
+  if (!ip) throw new Error('No IP set for the ' + dev + ' ESP32 (see Settings)');
+  const key = dev === 'robot' ? cfg.robotKey : cfg.tankKey;
+  const url = 'http://' + ip + path + (path.indexOf('?') >= 0 ? '&' : '?') + 'k=' + encodeURIComponent(key);
+  const ctrl = new AbortController();
+  const to = setTimeout(() => ctrl.abort(), 3500);
+  try {
+    const r = await fetch(url, { method: 'GET', signal: ctrl.signal });
+    clearTimeout(to);
+    const body = (await r.text()).trim();
+    if (r.status === 401 || r.status === 403) throw new Error('Wrong shared key for the ' + dev + ' ESP32 (HTTP ' + r.status + ')');
+    if (!r.ok) throw new Error(dev + ' ESP32: HTTP ' + r.status + ' ' + body.slice(0, 60));
+    if (body[0] === '{' || body[0] === '[') { try { return { json: JSON.parse(body), text: body }; } catch (_) {} }
+    return { json: null, text: body };
+  } catch (e) {
+    clearTimeout(to);
+    if (e.name === 'AbortError') throw new Error(dev + ' ESP32 did not answer in 3.5 s (check IP and Wi-Fi)');
+    if (location.protocol === 'https:' && e instanceof TypeError) throw new Error('Blocked: an https page cannot call a plain-http ESP32. Open this file locally or from an http:// address.');
+    if (e instanceof TypeError) throw new Error('Cannot reach the ' + dev + ' ESP32 (wrong IP, different Wi-Fi, or missing CORS header)');
+    throw e;
+  }
+}
+
+/* ---------------- DEMO backend ---------------- */
+const demo = {
+  enabled: true, t: 0, uptime: 120, battery: 94, round: 0, stage: 'PARKED', timer: 3, target: 1, plant: 0, state: 'Parked at home',
+  tank: 800, daily: 0, flow: 7.14, seq: 1, ev: [], pump: 0, curMl: 0, curSpeed: 0, curMs: 0, lastMl: 0, lastReq: -1, obst: 0, dist: 80, lp: 0, rp: 0,
+  plants: [0, 1, 2].map(() => ({ ml: 5, speed: 70, drips: 0, mlToday: 0, lastAt: -999 })), gap: 25
+};
+function demoAdvance() {
+  const d = demo; d.t++; d.uptime++;
+  if (d.t % 15 === 0 && d.battery > 20) d.battery--;
+  if (d.pump > 0) {
+    d.pump--;
+    if (d.pump === 0) d.ev.push({ seq: d.seq++, type: 'PUMP_OFF', plant: d.target, reason: 'timer', ml: d.curMl, speed: d.curSpeed, ms: d.curMs });
+  }
+  if (!d.enabled) { d.state = 'Stopped from dashboard'; d.lp = d.rp = 0; return; }
+  const go = (stage, timer, state) => { d.stage = stage; d.timer = timer; d.state = state; };
+  d.dist = 80; d.timer--;
+  const sw = d.t % 4;
+  switch (d.stage) {
+    case 'PARKED': d.lp = d.rp = 0;
+      if (d.timer <= 0) { d.round++; d.target = 1; d.plants.forEach((p) => { p.drips = 0; p.mlToday = 0; }); go('GOING', 4, 'Going to plant 1'); }
+      break;
+    case 'GOING':
+      if (d.round % 3 === 0 && d.target === 2 && d.timer === 2 && d.obst === 0) d.obst = 3;
+      if (d.obst > 0) { d.obst--; d.dist = 12; d.state = 'Stopped - obstacle'; d.lp = d.rp = 0; d.timer++; break; }
+      d.state = 'Going to plant ' + d.target; d.lp = 90 + sw * 12; d.rp = 90 - sw * 12;
+      if (d.timer <= 0) { d.plant = d.target; d.lp = d.rp = 0; go('AT', 1, 'Stopped at plant ' + d.target); }
+      break;
+    case 'AT': d.lp = d.rp = 0;
+      if (d.timer <= 0) demoDecide();
+      break;
+    case 'WATERING': case 'DENIED':
+      if (d.timer <= 0) { if (d.target < 3) { d.target++; go('GOING', 4, 'Going to plant ' + d.target); } else go('RETURN', 4, 'Returning home'); }
+      break;
+    case 'RETURN':
+      d.state = 'Returning home'; d.lp = 90 + sw * 12; d.rp = 90 - sw * 12;
+      if (d.timer <= 0) { d.plant = 0; go('PARKED', 6, 'Parked at home'); }
+      break;
+  }
+}
+function demoDecide() {
+  const d = demo, p = d.target, pl = d.plants[p - 1];
+  let reason = '';
+  if (d.round % 3 === 2 && p === 2) reason = 'WAIT';
+  else if (d.tank - pl.ml < 200) reason = 'LOW_WATER';
+  else if (pl.drips >= 3) reason = 'PLANT_LIMIT';
+  d.lastReq = d.t;
+  d.state = 'Asking the tank for water';
+  if (reason) {
+    d.ev.push({ seq: d.seq++, type: 'DENY', plant: p, reason, ml: 0, speed: 0, ms: 0 });
+    d.stage = 'DENIED'; d.timer = 2; d.state = 'Tank said no: ' + reason; return;
+  }
+  const flow = d.flow * pl.speed / 100;
+  const ms = Math.min(3000, Math.max(50, Math.round(pl.ml / flow * 1000)));
+  d.curMl = flow * ms / 1000; d.curSpeed = pl.speed; d.curMs = ms; d.lastMl = d.curMl;
+  pl.drips++; pl.mlToday += d.curMl; pl.lastAt = d.t; d.daily += d.curMl; d.tank -= d.curMl;
+  d.pump = Math.max(1, Math.ceil(ms / 1000));
+  d.ev.push({ seq: d.seq++, type: 'ALLOW', plant: p, reason: 'OK', ml: d.curMl, speed: pl.speed, ms });
+  d.stage = 'WATERING'; d.timer = d.pump + 1; d.state = 'Watering plant ' + p;
+}
+function demoRobotJson() {
+  const d = demo, run = d.enabled, mv = d.stage === 'GOING' || d.stage === 'RETURN';
+  const sw = d.t % 4;
+  return { status: run ? 'RUNNING' : 'STOPPED', device: 'LeafBot ESP32 (demo)', battery: d.battery, uptime: d.uptime,
+    leftSensor: mv && sw === 1 ? 1 : 0, centerSensor: mv ? (sw === 1 || sw === 3 ? 0 : 1) : (d.stage === 'PARKED' ? 0 : 1), rightSensor: mv && sw === 3 ? 1 : 0,
+    plant: d.plant, state: d.state, distance: d.dist, leftPwm: d.lp, rightPwm: d.rp };
+}
+function demoTankJson() {
+  const d = demo;
+  return { pump: d.pump > 0, speed: d.pump > 0 ? d.curSpeed : 0, tank_ml: Math.round(d.tank), tank_pct: Math.round(d.tank / 10),
+    daily_ml: Math.round(d.daily * 10) / 10, last_ml: d.lastMl, last_measured_ml: d.lastMl ? d.lastMl - 0.2 : -1, flow_100: d.flow,
+    max_drips: 3, daily_limit_ml: 100, tank_capacity_ml: 1000, scale_ok: true, estop: false, uptime_s: d.uptime,
+    since_last_request_s: d.lastReq < 0 ? -1 : d.t - d.lastReq, wifi_rssi: -58,
+    plants: d.plants.map((p) => ({ ml: p.ml, speed: p.speed, drips: p.drips, ml_today: Math.round(p.mlToday * 10) / 10, wait_left_s: Math.max(0, d.gap - (d.t - p.lastAt)) })) };
+}
+let demoTimer = null;
+function syncDemoTimer() {
+  if (cfg.demo && !demoTimer) demoTimer = setInterval(demoAdvance, 1000);
+  if (!cfg.demo && demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+}
+
+/* ---------------- robot ---------------- */
+function pick(j, ...keys) { for (const k of keys) { if (j[k] !== undefined && j[k] !== null) return j[k]; } return null; }
+function bool(v) { return v === null ? null : (v === true || v === 1 || v === '1' || v === 'true'); }
+function normRobot(j) {
+  const l = bool(pick(j, 'leftSensor', 'L')), c = bool(pick(j, 'centerSensor', 'C')), r = bool(pick(j, 'rightSensor', 'R'));
+  return {
+    status: String(pick(j, 'status') || '').toUpperCase(), device: pick(j, 'device'), battery: num(pick(j, 'battery')), uptime: num(pick(j, 'uptime')),
+    sensors: (l === null && c === null && r === null) ? null : { l: !!l, c: !!c, r: !!r },
+    plant: num(pick(j, 'plant', 'pos', 'position')), state: pick(j, 'state', 'robotState'), dist: num(pick(j, 'distance', 'dist', 'distanceCm')),
+    lpwm: num(pick(j, 'leftPwm', 'lPwm')), rpwm: num(pick(j, 'rightPwm', 'rPwm'))
+  };
+}
+async function pollRobot() {
+  if (S.robot.busy) return;
+  S.robot.busy = true;
+  const t0 = performance.now();
+  try {
+    let j;
+    if (cfg.demo) j = demoRobotJson();
+    else {
+      if (!clean(cfg.robotIp)) throw new Error('No robot IP set (Settings)');
+      const res = await api('robot', '/api/status');
+      j = res.json || { status: res.text };
+    }
+    applyRobot(normRobot(j), cfg.demo ? 1 : Math.round(performance.now() - t0));
+  } catch (e) {
+    if (S.robot.online) logEv('robot', 'warn', 'Lost connection: ' + e.message);
+    S.robot.online = false; S.robot.err = e.message; S.robot.ping = null;
+  }
+  S.robot.busy = false;
+  schedule();
+}
+function applyRobot(r, ping) {
+  const prev = S.robot.info;
+  if (!S.robot.online) logEv('robot', 'ok', 'Connected to robot' + (r.device ? ' (' + r.device + ')' : ''));
+  S.robot.online = true; S.robot.err = ''; S.robot.ping = ping; S.robot.info = r; S.robot.everOnline = true;
+
+  if (prev) {
+    if (prev.status !== r.status && r.status) logEv('robot', r.status === 'RUNNING' ? 'ok' : 'warn', 'Robot ' + r.status);
+    if (r.state && prev.state !== r.state) logEv('robot', /obstacle|blocked|lost/i.test(r.state) ? 'warn' : 'info', r.state);
+    if (r.dist !== null && r.dist >= 0 && r.dist < 15 && !(prev.dist !== null && prev.dist >= 0 && prev.dist < 15)) logEv('robot', 'warn', 'Obstacle detected at ' + r.dist + ' cm, robot stops');
+  }
+  // position + round tracking
+  const plant = r.plant;
+  if (plant !== null) setPos(plant);
+  const wasRun = prev && prev.status === 'RUNNING', isRun = r.status === 'RUNNING';
+  const prevPlant = prev ? prev.plant : null;
+  if (plant !== null && prevPlant !== null) {
+    if (prevPlant === 0 && plant > 0 && !S.round.active) startRound();
+    if (prevPlant > 0 && plant === 0 && S.round.active) endRound('returned home');
+  } else if (plant === null) {
+    if (!wasRun && isRun) startRound();
+    if (wasRun && !isRun && S.round.active) endRound('robot stopped');
+  }
+  if (plant !== null && prev && wasRun && !isRun && S.round.active) endRound('robot stopped');
+}
+function setPos(plant) {
+  if (S.pos.plant === plant) return;
+  const now = Date.now();
+  if (S.pos.plant !== null && S.pos.plant > 0) logEv('robot', 'info', 'Left plant ' + S.pos.plant + ' after ' + secs(now - S.pos.since));
+  if (plant > 0) logEv('robot', 'info', 'Arrived at plant ' + plant);
+  if (plant === 0 && S.pos.plant !== null) logEv('robot', 'info', 'Back at the home mark');
+  S.pos.plant = plant; S.pos.since = now;
+}
+function dailyMl() { return S.tank.status ? num(S.tank.status.daily_ml, 0) : 0; }
+function startRound() {
+  S.round = { active: true, startMl: dailyMl(), startT: Date.now() };
+  S.result = [null, null, null, null];
+  logEv('robot', 'ok', 'Round started');
+}
+function endRound(why) {
+  const used = Math.max(0, Math.round((dailyMl() - S.round.startMl) * 10) / 10);
+  const dur = Date.now() - S.round.startT;
+  S.rounds.push({ t: Date.now(), ml: used, dur });
+  if (S.rounds.length > 30) S.rounds.shift();
+  store('lb2_rounds', S.rounds);
+  S.round.active = false;
+  logEv('robot', 'ok', 'Round finished (' + why + '): ' + used + ' ml in ' + secs(dur));
+}
+async function robotCmd(path, label) {
+  try {
+    if (cfg.demo) {
+      if (path === '/start') demo.enabled = true;
+      if (path === '/stop') demo.enabled = false;
+    } else await api('robot', path);
+    logEv('dash', 'info', label);
+    return true;
+  } catch (e) {
+    logEv('dash', 'err', label + ' failed: ' + e.message);
+    toast(label + ' failed: ' + e.message);
+    return false;
+  } finally { setTimeout(pollRobot, 150); }
+}
+
+/* ---------------- tank ---------------- */
+async function pollTank() {
+  if (S.tank.busy) return;
+  S.tank.busy = true;
+  const t0 = performance.now();
+  try {
+    let st, evs, next;
+    if (cfg.demo) {
+      st = demoTankJson(); evs = demo.ev.splice(0, demo.ev.length); next = demo.seq;
+    } else {
+      if (!clean(cfg.tankIp)) throw new Error('No tank IP set (Settings)');
+      const a = await api('tank', '/api/status');
+      if (!a.json) throw new Error('Tank ESP32 sent an unexpected reply');
+      st = a.json;
+      const b = await api('tank', '/api/events?since=' + S.tank.nextSeq);
+      const jb = b.json || { events: [], next: S.tank.nextSeq };
+      next = num(jb.next, S.tank.nextSeq); evs = jb.events || [];
+      if (next < S.tank.nextSeq) { S.tank.nextSeq = 0; S.tank.seen = {}; S.tank.initial = true; logEv('tank', 'warn', 'Tank ESP32 restarted'); evs = []; }
+    }
+    applyTank(st, evs, next, cfg.demo ? 1 : Math.round(performance.now() - t0));
+  } catch (e) {
+    if (S.tank.online) logEv('tank', 'warn', 'Lost connection: ' + e.message);
+    S.tank.online = false; S.tank.err = e.message; S.tank.ping = null;
+  }
+  S.tank.busy = false;
+  schedule();
+}
+function applyTank(st, evs, next, ping) {
+  if (!S.tank.online) logEv('tank', 'ok', 'Connected to tank ESP32');
+  S.tank.online = true; S.tank.err = ''; S.tank.ping = ping; S.tank.status = st;
+  S.tank.nextSeq = next;
+  const initial = S.tank.initial; S.tank.initial = false;
+  evs.forEach((e) => {
+    if (S.tank.seen[e.seq]) return;
+    S.tank.seen[e.seq] = true;
+    handleTankEvent(e, initial);
+  });
+  const now = Date.now();
+  if (now - S.tank.lastSample >= 5000) {
+    S.tank.lastSample = now;
+    S.samples.push({ t: now, ml: num(st.tank_ml, 0) });
+    if (S.samples.length > 720) S.samples.shift();
+    if (S.samples.length % 6 === 0) store('lb2_samples', S.samples);
+  }
+  syncPlantControls(st);
+}
+function handleTankEvent(e, earlier) {
+  const pre = earlier ? 'earlier: ' : '';
+  const p = e.plant ? 'Plant ' + e.plant : 'Pump';
+  if (e.type === 'ALLOW') {
+    logEv('tank', 'ok', pre + p + ' ALLOWED: ' + num(e.ml, 0).toFixed(1) + ' ml at ' + e.speed + '% for ' + e.ms + ' ms');
+    if (!earlier) { S.result[e.plant] = { type: 'allow', text: '✓ ' + num(e.ml, 0).toFixed(1) + ' ml' }; S.infer = { plant: e.plant, t: Date.now() }; }
+  } else if (e.type === 'DENY') {
+    logEv('tank', 'warn', pre + p + ' DENIED (' + e.reason + '): ' + (REASONS[e.reason] || 'rule failed'));
+    if (!earlier) { S.result[e.plant] = { type: 'deny', text: '✗ ' + e.reason }; S.infer = { plant: e.plant, t: Date.now() }; }
+  } else if (e.type === 'PUMP_OFF') {
+    logEv('tank', /stop|empty/i.test(e.reason) ? 'err' : 'info', pre + 'Pump OFF (' + e.reason + ') after ' + e.ms + ' ms, ' + num(e.ml, 0).toFixed(1) + ' ml');
+  } else logEv('tank', 'info', pre + e.type + ' ' + (e.reason || ''));
+}
+async function tankCall(path, label, okText) {
+  try {
+    let text = 'ok';
+    if (cfg.demo) text = demoTankCall(path);
+    else text = (await api('tank', path)).text;
+    logEv('dash', /DENY/.test(text) ? 'warn' : 'info', label + (okText ? ' → ' + text.slice(0, 80) : ''));
+    toast(label + (okText ? ': ' + text.slice(0, 60) : ' done'));
+  } catch (e) {
+    logEv('dash', 'err', label + ' failed: ' + e.message);
+    toast(label + ' failed: ' + e.message);
+  } finally { setTimeout(pollTank, 150); }
+}
+function demoTankCall(path) {
+  const d = demo, u = new URL('http://x' + path), q = u.searchParams;
+  if (u.pathname === '/api/stop') { d.pump = 0; return 'OK:STOPPED'; }
+  if (u.pathname === '/api/config') {
+    if (q.get('flow')) d.flow = num(q.get('flow'), d.flow);
+    const i = num(q.get('plant'));
+    if (i >= 1 && i <= 3) { if (q.get('ml')) d.plants[i - 1].ml = num(q.get('ml')); if (q.get('speed')) d.plants[i - 1].speed = num(q.get('speed')); }
+    return 'OK';
+  }
+  if (u.pathname === '/api/pump') {
+    const i = num(q.get('plant')), pl = d.plants[i - 1];
+    if (!pl) return 'DENY:BAD_PLANT';
+    if (d.t - pl.lastAt < d.gap) { d.ev.push({ seq: d.seq++, type: 'DENY', plant: i, reason: 'WAIT', ml: 0, speed: 0, ms: 0 }); return 'DENY:WAIT'; }
+    const flow = d.flow * pl.speed / 100, ms = Math.min(3000, Math.round(pl.ml / flow * 1000));
+    d.curMl = flow * ms / 1000; d.curSpeed = pl.speed; d.curMs = ms; d.lastMl = d.curMl; pl.drips++; pl.mlToday += d.curMl; pl.lastAt = d.t; d.daily += d.curMl; d.tank -= d.curMl;
+    d.pump = Math.max(1, Math.ceil(ms / 1000)); d.target = i;
+    d.ev.push({ seq: d.seq++, type: 'ALLOW', plant: i, reason: 'OK', ml: d.curMl, speed: pl.speed, ms });
+    return 'OK:' + ms;
+  }
+  return 'OK';
+}
+
+/* ---------------- plant controls (built once) ---------------- */
+function buildPlantControls() {
+  const box = $('plantCtl'); box.innerHTML = '';
+  for (let i = 1; i <= 3; i++) {
+    const el = document.createElement('div'); el.className = 'plant';
+    el.innerHTML =
+      '<div class="row1"><strong>Plant ' + i + '</strong><span id="pw' + i + '">--</span><span id="pd' + i + '">--</span></div>' +
+      '<div class="ctl">' +
+      '<div class="sl"><div class="h"><span>Water per drip</span><b id="mlV' + i + '">5.0 ml</b></div><input id="ml' + i + '" type="range" min="0.5" max="10" step="0.5" value="5"></div>' +
+      '<div class="sl"><div class="h"><span>Pump speed</span><b id="spV' + i + '">70 %</b></div><input id="sp' + i + '" type="range" min="30" max="100" step="5" value="70"></div>' +
+      '</div>' +
+      '<div class="btns"><button class="primary" id="ap' + i + '">Save</button><button class="ghost" id="td' + i + '">Test drip</button></div>';
+    box.appendChild(el);
+    const ml = el.querySelector('#ml' + i), sp = el.querySelector('#sp' + i);
+    ml.addEventListener('input', () => { S.touched[i] = true; $('mlV' + i).textContent = Number(ml.value).toFixed(1) + ' ml'; });
+    sp.addEventListener('input', () => { S.touched[i] = true; $('spV' + i).textContent = sp.value + ' %'; });
+    $('ap' + i).addEventListener('click', async () => {
+      await tankCall('/api/config?plant=' + i + '&ml=' + ml.value + '&speed=' + sp.value, 'Plant ' + i + ': ' + Number(ml.value).toFixed(1) + ' ml at ' + sp.value + '% saved');
+      S.touched[i] = false;
+    });
+    $('td' + i).addEventListener('click', () => tankCall('/api/pump?plant=' + i, 'Test drip plant ' + i, true));
+  }
+}
+function syncPlantControls(st) {
+  (st.plants || []).forEach((p, idx) => {
+    const i = idx + 1;
+    if (!S.touched[i] && !document.activeElement.id.match(/^(ml|sp)\d$/)) {
+      const ml = $('ml' + i), sp = $('sp' + i);
+      if (ml && sp) {
+        ml.value = num(p.ml, 5); sp.value = num(p.speed, 70);
+        $('mlV' + i).textContent = num(p.ml, 5).toFixed(1) + ' ml'; $('spV' + i).textContent = num(p.speed, 70) + ' %';
+      }
+    }
+  });
+  if (document.activeElement !== $('flowIn') && st.flow_100 !== undefined) $('flowIn').value = num(st.flow_100, 7.14);
+}
+
+/* ---------------- alerts ---------------- */
+function computeAlerts() {
+  const out = [];
+  const r = S.robot.info, t = S.tank.status;
+  if (location.protocol === 'https:' && !cfg.demo) out.push({ l: 'info', m: 'This page is served over https, so the browser will block calls to the http ESP32s. Open it from a local file or an http:// address, or use Demo mode.' });
+  if (!cfg.demo) {
+    if (!S.robot.online && S.robot.err) out.push({ l: 'amber', m: 'Robot ESP32 offline: ' + S.robot.err });
+    if (!S.tank.online && S.tank.err) out.push({ l: 'amber', m: 'Tank ESP32 offline: ' + S.tank.err });
+  }
+  if (S.tank.online && t) {
+    if (t.estop) out.push({ l: 'red', m: 'Emergency stop is pressed on the tank. The pump will refuse every request.' });
+    if (!t.scale_ok) out.push({ l: 'red', m: 'Load cell (HX711) is not responding. The tank refuses water (NO_SCALE).' });
+    if (num(t.tank_pct, 100) < 20) out.push({ l: 'red', m: 'Tank is low (' + Math.round(num(t.tank_ml, 0)) + ' ml). Watering is locked until you refill it.' });
+  }
+  if (S.robot.online && r) {
+    if (r.battery !== null && r.battery < 20) out.push({ l: r.battery < 10 ? 'red' : 'amber', m: 'Robot battery low: ' + r.battery + '%' });
+    if ((r.dist !== null && r.dist >= 0 && r.dist < 15) || /obstacle/i.test(r.state || '')) out.push({ l: 'amber', m: 'Robot is blocked by an obstacle.' });
+  }
+  return out;
+}
+
+/* ---------------- render ---------------- */
+let rafPending = false;
+function schedule() { if (!rafPending) { rafPending = true; requestAnimationFrame(() => { rafPending = false; renderAll(); }); } }
+
+function renderTop() {
+  $('demoBadge').classList.toggle('on', cfg.demo);
+  const set = (k, label, o) => {
+    $('pill' + k).classList.toggle('on', o.online);
+    $('dot' + k).className = 'dot' + (o.online ? ' on' : '');
+    $('txt' + k).textContent = label + ': ' + (o.online ? (cfg.demo ? 'demo' : 'online ' + o.ping + ' ms') : 'offline');
+    $('pill' + k).title = o.online ? '' : (o.err || '');
+  };
+  set('Robot', 'Robot', S.robot); set('Tank', 'Tank', S.tank);
+}
+function renderAlerts() {
+  const a = computeAlerts(), box = $('alerts'); box.innerHTML = '';
+  a.forEach((x) => { const d = document.createElement('div'); d.className = 'alert ' + x.l; d.textContent = (x.l === 'info' ? 'ℹ ' : '⚠ ') + x.m; box.appendChild(d); });
+}
+function displayPlant() {
+  if (S.pos.plant !== null && S.robot.info && S.robot.info.plant !== null) return S.pos.plant;
+  if (S.infer.plant !== null && Date.now() - S.infer.t < 20000) return S.infer.plant;
+  return null;
+}
+function renderOverview() {
+  const r = S.robot.info, plant = displayPlant();
+  document.querySelectorAll('.ov-node').forEach((n) => {
+    const i = Number(n.dataset.i), res = i > 0 ? S.result[i] : null;
+    n.className = 'ov-node' + (res ? ' ' + res.type : '') + (plant === i ? ' here' : '');
+    n.querySelector('em').textContent = i === 0 ? '' : (res ? res.text : '–');
+  });
+  const rb = $('ovRobot');
+  if (plant === null) rb.style.display = 'none';
+  else { rb.style.display = 'flex'; rb.style.left = (12.5 + plant * 25) + '%'; }
+  $('ovState').textContent = r && r.state ? r.state : (r ? r.status || '--' : '--');
+  $('ovAt').textContent = plant === null ? '--' : secs(Date.now() - (S.pos.plant === plant ? S.pos.since : S.infer.t));
+  const done = S.result.filter((x) => x && x.type === 'allow').length;
+  const used = S.round.active ? Math.round((dailyMl() - S.round.startMl) * 10) / 10 : null;
+  $('ovRound').textContent = S.round.active ? 'in progress, ' + done + ' of 3 watered, ' + used + ' ml' : (S.rounds.length ? 'last: ' + S.rounds[S.rounds.length - 1].ml + ' ml' : 'idle');
+  $('ovSub').textContent = S.robot.online ? 'live' : 'waiting for the robot';
+}
+function lineText(s) {
+  if (!s) return ['No sensor data from the robot yet', ''];
+  if (s.l && s.c && s.r) return ['Plant mark / intersection (all 3 sensors)', 'amber'];
+  if (s.c && !s.l && !s.r) return ['Centered on track', ''];
+  if (s.l && !s.r) return [s.c ? 'Turning left' : 'Drifting right (left sensor on the line)', 'amber'];
+  if (s.r && !s.l) return [s.c ? 'Turning right' : 'Drifting left (right sensor on the line)', 'amber'];
+  return ['Line lost', 'red'];
+}
+function pwmBar(txt, bar, v, on) {
+  if (v === null) { txt.textContent = '--'; bar.style.width = '0%'; return; }
+  const eff = on ? v : 0;
+  txt.textContent = eff + ' PWM' + (eff < 0 ? ' REV' : '');
+  bar.style.width = Math.min(100, Math.round(Math.abs(eff) / 255 * 100)) + '%';
+}
+function renderRobot() {
+  const r = S.robot.info, on = S.robot.online;
+  const st = on && r ? (r.status || 'UNKNOWN') : 'UNKNOWN';
+  $('robotStatus').textContent = st;
+  $('robotStatus').className = 'st' + (st === 'RUNNING' ? ' run' : st === 'STOPPED' ? ' stop' : '');
+  $('robotState').textContent = on && r ? (r.state || '') : (S.robot.err || 'Set the robot IP in Settings');
+  $('robotDevice').textContent = (on && r && r.device) || 'LeafBot ESP32';
+  ['btnStart', 'btnStop', 'btnHorn', 'btnLights', 'btnDpad'].forEach((id) => { $(id).disabled = !on; });
+  $('btnLights').classList.toggle('on', S.robot.lights);
+  $('btnLights').textContent = S.robot.lights ? 'Lights ON' : 'Lights';
+  $('rBatt').textContent = on && r && r.battery !== null ? r.battery + '%' : '--';
+  $('rUp').textContent = on && r && r.uptime !== null ? secs(r.uptime * 1000) : '--';
+  $('rDist').textContent = on && r && r.dist !== null && r.dist >= 0 ? r.dist + ' cm' : '--';
+  $('rPlant').textContent = on && r && r.plant !== null ? (r.plant === 0 ? 'home' : 'plant ' + r.plant) : '--';
+  $('rPing').textContent = on && S.robot.ping !== null ? S.robot.ping + ' ms' : '--';
+  const run = st === 'RUNNING';
+  const avg = on && r && r.lpwm !== null && r.rpwm !== null ? Math.round((Math.abs(r.lpwm) + Math.abs(r.rpwm)) / 2) : null;
+  $('rSpeed').textContent = avg === null ? '--' : (run ? avg : 0) + ' (' + Math.round((run ? avg : 0) / 255 * 100) + '%)';
+  const s = on && r ? r.sensors : null;
+  $('sL').classList.toggle('on', !!(s && s.l)); $('sC').classList.toggle('on', !!(s && s.c)); $('sR').classList.toggle('on', !!(s && s.r));
+  const lt = lineText(s); $('cond').textContent = lt[0]; $('cond').className = 'cond ' + lt[1];
+  pwmBar($('lPwm'), $('lBar'), on && r ? r.lpwm : null, run);
+  pwmBar($('rPwm'), $('rBar'), on && r ? r.rpwm : null, run);
+}
+function renderTank() {
+  const t = S.tank.status, on = S.tank.online && t;
+  $('tankPing').textContent = on && S.tank.ping !== null ? S.tank.ping + ' ms' : '--';
+  if (!on) {
+    $('tankMl').textContent = '-- ml'; $('tankPct').textContent = '--%'; $('tankBar').style.width = '0%';
+    $('pumpBox').className = 'pump'; $('pumpBox').textContent = S.tank.err ? 'TANK OFFLINE' : 'PUMP --';
+    ['tDaily', 'tLast', 'tMeasured', 'tFlow', 'tSince', 'tRssi'].forEach((id) => { $(id).textContent = '--'; });
+    document.querySelectorAll('[id^="pw"],[id^="pd"]').forEach((e) => { if (/^p[wd]\d$/.test(e.id)) e.textContent = '--'; });
+    return;
+  }
+  const cap = num(t.tank_capacity_ml, 1000), ml = num(t.tank_ml, 0), pct = Math.max(0, Math.min(100, num(t.tank_pct, ml / cap * 100))), low = pct < 20;
+  $('tankMl').textContent = Math.round(ml) + ' ml';
+  $('tankPct').textContent = Math.round(pct) + '% of ' + cap + ' ml' + (low ? '  LOW' : '');
+  $('tankHead').className = 'tankhead' + (low ? ' low' : '');
+  $('tankBar').style.width = pct + '%'; $('tankBar').className = 'fill tankbar' + (low ? ' low' : '');
+  const pb = $('pumpBox'); pb.className = 'pump';
+  if (t.estop) { pb.textContent = 'EMERGENCY STOP'; pb.classList.add('warn'); }
+  else if (!t.scale_ok) { pb.textContent = 'NO SCALE READING'; pb.classList.add('warn'); }
+  else if (t.pump) { pb.textContent = 'PUMP RUNNING  ' + t.speed + '%'; pb.classList.add('run'); }
+  else pb.textContent = 'PUMP READY';
+  $('tDaily').textContent = num(t.daily_ml, 0).toFixed(1) + ' / ' + num(t.daily_limit_ml, 100) + ' ml';
+  $('tLast').textContent = num(t.last_ml, 0).toFixed(1) + ' ml';
+  $('tMeasured').textContent = num(t.last_measured_ml, -1) >= 0 ? num(t.last_measured_ml, 0).toFixed(1) + ' ml' : 'n/a';
+  $('tFlow').textContent = num(t.flow_100, 0).toFixed(2) + ' ml/s';
+  const since = num(t.since_last_request_s, -1); $('tSince').textContent = since < 0 ? 'none yet' : since + ' s ago';
+  $('tRssi').textContent = num(t.wifi_rssi, 0) ? t.wifi_rssi + ' dBm' : '--';
+  const maxD = num(t.max_drips, 3);
+  (t.plants || []).forEach((p, idx) => {
+    const i = idx + 1, w = num(p.wait_left_s, 0);
+    $('pd' + i).textContent = 'drips ' + num(p.drips, 0) + '/' + maxD + ' · ' + num(p.ml_today, 0).toFixed(1) + ' ml today';
+    $('pw' + i).textContent = w > 0 ? 'next drip in ' + w + ' s' : 'ready';
+    $('pw' + i).className = w > 0 ? 'wait' : '';
+  });
+}
+
+/* charts */
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function prep(c) {
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth || 300, h = c.clientHeight || 180;
+  c.width = Math.floor(w * dpr); c.height = Math.floor(h * dpr);
+  const ctx = c.getContext && c.getContext('2d');
+  if (!ctx) return null;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+function drawTankChart() {
+  const p = prep($('chTank')); if (!p) return;
+  const { ctx, w, h } = p, cap = S.tank.status ? num(S.tank.status.tank_capacity_ml, 1000) : 1000;
+  const L = 40, R = 10, T = 12, B = 22, pw = w - L - R, ph = h - T - B;
+  const mut = cssVar('--muted') || '#8FA89A', grn = cssVar('--green') || '#3DDC84', red = cssVar('--red') || '#FF5D5D', brd = cssVar('--border') || '#25402F';
+  ctx.font = '10px monospace'; ctx.fillStyle = mut; ctx.strokeStyle = brd; ctx.lineWidth = 1;
+  [0, 0.25, 0.5, 0.75, 1].forEach((f) => { const y = T + ph - f * ph; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(w - R, y); ctx.stroke(); ctx.fillText(Math.round(f * cap), 4, y + 3); });
+  const lowY = T + ph - 0.2 * ph; ctx.strokeStyle = red; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(L, lowY); ctx.lineTo(w - R, lowY); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = red; ctx.fillText('low-water lock', L + 4, lowY - 4);
+  const cutoff = Date.now() - 30 * 60 * 1000, pts = S.samples.filter((s) => s.t >= cutoff);
+  if (pts.length < 2) { ctx.fillStyle = mut; ctx.fillText('collecting data...', L + 10, T + 20); return; }
+  const t0 = pts[0].t, t1 = pts[pts.length - 1].t, span = Math.max(1, t1 - t0);
+  ctx.strokeStyle = grn; ctx.lineWidth = 2; ctx.beginPath();
+  pts.forEach((s, i) => { const x = L + (s.t - t0) / span * pw, y = T + ph - Math.max(0, Math.min(1, s.ml / cap)) * ph; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+  ctx.stroke();
+  ctx.fillStyle = mut; ctx.fillText(secs(t1 - t0) + ' ago', L, h - 6); ctx.fillText('now', w - R - 22, h - 6);
+}
+function drawBars() {
+  const c = $('chBars'), p = prep(c); if (!p) return;
+  const { ctx, w, h } = p, grn = cssVar('--green') || '#3DDC84', mut = cssVar('--muted') || '#8FA89A';
+  let data, title;
+  const rounds = S.rounds.slice(-8);
+  if (rounds.length) { data = rounds.map((r, i) => ({ l: 'R' + (S.rounds.length - rounds.length + i + 1), v: r.ml })); title = 'WATER PER ROUND (ml)'; }
+  else if (S.tank.status && S.tank.status.plants) { data = S.tank.status.plants.map((pl, i) => ({ l: 'P' + (i + 1), v: num(pl.ml_today, 0) })); title = 'WATER PER PLANT TODAY (ml)'; }
+  else { ctx.fillStyle = mut; ctx.font = '11px monospace'; ctx.fillText('no data yet', 14, 24); $('barTitle').textContent = 'WATER USED'; return; }
+  $('barTitle').textContent = title;
+  const max = Math.max(10, ...data.map((d) => d.v)) * 1.25, L = 10, B = 22, T = 18, bw = (w - L * 2) / data.length;
+  ctx.font = '10px monospace';
+  data.forEach((d, i) => {
+    const bh = d.v / max * (h - B - T), x = L + i * bw + bw * 0.18, y = h - B - bh;
+    ctx.fillStyle = grn; ctx.fillRect(x, y, bw * 0.64, bh);
+    ctx.fillStyle = mut; ctx.fillText(d.l, x, h - 7); ctx.fillText(String(Math.round(d.v * 10) / 10), x, y - 4);
+  });
+}
+function renderCharts() {
+  drawTankChart(); drawBars();
+  const last = S.rounds.slice(-3).map((r) => r.ml + ' ml in ' + secs(r.dur)).join('   ·   ');
+  $('roundsNote').textContent = S.rounds.length ? 'Recent rounds: ' + last : 'Rounds are counted when the robot leaves home and returns. They appear here after the first full round.';
+  $('chartSub').textContent = S.samples.length + ' tank samples stored in this browser';
+}
+function renderTimeline() {
+  const f = $('tlFilter').value, box = $('timeline'); box.innerHTML = '';
+  const rows = S.log.filter((e) => f === 'all' || e.src === f).slice(0, 150);
+  $('tlCount').textContent = rows.length + ' events';
+  if (!rows.length) { const d = document.createElement('div'); d.className = 'empty'; d.textContent = 'No events yet. They appear when the robot and the tank talk to each other.'; box.appendChild(d); return; }
+  rows.forEach((e) => {
+    const row = document.createElement('div'); row.className = 'ev';
+    const t = document.createElement('span'); t.className = 't'; t.textContent = hms(e.t);
+    const s = document.createElement('span'); s.className = 's ' + e.src; s.textContent = e.src.toUpperCase();
+    const m = document.createElement('span'); m.className = 'm ' + e.level; m.textContent = e.text;
+    row.append(t, s, m); box.appendChild(row);
+  });
+}
+function renderAll() { renderTop(); renderAlerts(); renderOverview(); renderRobot(); renderTank(); renderCharts(); renderTimeline(); }
+
+/* ---------------- wiring ---------------- */
+function fillSettings() {
+  $('robotIp').value = cfg.robotIp; $('robotKey').value = cfg.robotKey; $('tankIp').value = cfg.tankIp; $('tankKey').value = cfg.tankKey;
+  $('demoSwitch').checked = cfg.demo; $('demoCard').classList.toggle('on', cfg.demo);
+  $('kp').value = cfg.kp; $('kd').value = cfg.kd; $('sp').value = cfg.speed;
+  $('kpV').textContent = Number(cfg.kp).toFixed(1); $('kdV').textContent = Number(cfg.kd).toFixed(1); $('spV').textContent = cfg.speed + ' / 255';
+}
+function resetLive() {
+  S.robot.online = false; S.robot.info = null; S.robot.err = ''; S.tank.online = false; S.tank.status = null; S.tank.err = '';
+  S.tank.nextSeq = 0; S.tank.seen = {}; S.tank.initial = true; S.pos = { plant: null, since: Date.now() }; S.infer = { plant: null, t: 0 };
+  S.result = [null, null, null, null]; S.round.active = false;
+}
+function saveSettings() {
+  cfg.robotIp = clean($('robotIp').value); cfg.robotKey = $('robotKey').value; cfg.tankIp = clean($('tankIp').value); cfg.tankKey = $('tankKey').value;
+  cfg.demo = $('demoSwitch').checked;
+  store('lb2_cfg', cfg);
+  resetLive(); syncDemoTimer();
+  logEv('dash', 'info', cfg.demo ? 'Demo mode on' : 'Settings saved: robot ' + (cfg.robotIp || '(none)') + ', tank ' + (cfg.tankIp || '(none)'));
+  fillSettings(); pollRobot(); pollTank(); schedule();
+}
+
+$('saveBtn').addEventListener('click', saveSettings);
+$('demoSwitch').addEventListener('change', () => { $('demoCard').classList.toggle('on', $('demoSwitch').checked); saveSettings(); });
+$('btnStart').addEventListener('click', () => robotCmd('/start', 'START sent'));
+$('btnStop').addEventListener('click', () => robotCmd('/stop', 'STOP sent'));
+$('btnHorn').addEventListener('click', async () => { if (await robotCmd('/beep', 'Horn')) toast('Beep sent'); });
+$('btnLights').addEventListener('click', async () => {
+  const target = S.robot.lights ? 'off' : 'on';
+  if (cfg.demo || await robotCmd('/led?state=' + target, 'Lights ' + target.toUpperCase())) { S.robot.lights = !S.robot.lights; if (cfg.demo) logEv('dash', 'info', 'Lights ' + target.toUpperCase()); schedule(); }
+});
+$('btnDpad').addEventListener('click', () => $('dpadModal').classList.add('open'));
+$('dpadClose').addEventListener('click', () => $('dpadModal').classList.remove('open'));
+$('dpadModal').addEventListener('click', (e) => { if (e.target === $('dpadModal')) $('dpadModal').classList.remove('open'); });
+document.querySelectorAll('.dbtn[data-dir]').forEach((b) => b.addEventListener('click', () => robotCmd('/drive?cmd=' + b.dataset.dir, 'Drive ' + b.dataset.dir)));
+$('dpadStop').addEventListener('click', () => robotCmd('/stop', 'STOP sent'));
+$('pidToggle').addEventListener('click', () => { $('pidPanel').classList.toggle('open'); $('pidToggle').classList.toggle('on'); });
+$('kp').addEventListener('input', () => { $('kpV').textContent = Number($('kp').value).toFixed(1); });
+$('kd').addEventListener('input', () => { $('kdV').textContent = Number($('kd').value).toFixed(1); });
+$('sp').addEventListener('input', () => { $('spV').textContent = $('sp').value + ' / 255'; });
+$('pidApply').addEventListener('click', async () => {
+  cfg.kp = Number($('kp').value); cfg.kd = Number($('kd').value); cfg.speed = Number($('sp').value); store('lb2_cfg', cfg);
+  if (cfg.demo) { logEv('dash', 'info', 'PID set: Kp ' + cfg.kp + ', Kd ' + cfg.kd + ', speed ' + cfg.speed + ' (demo)'); toast('PID saved (demo)'); }
+  else await robotCmd('/set_pid?kp=' + cfg.kp + '&ki=0&kd=' + cfg.kd + '&speed=' + cfg.speed, 'PID set: Kp ' + cfg.kp + ', Kd ' + cfg.kd + ', speed ' + cfg.speed);
+});
+$('flowApply').addEventListener('click', () => tankCall('/api/config?flow=' + $('flowIn').value, 'Pump flow set to ' + $('flowIn').value + ' ml/s'));
+$('btnPumpStop').addEventListener('click', () => tankCall('/api/stop', 'STOP PUMP', true));
+$('tlFilter').addEventListener('change', renderTimeline);
+$('logClear').addEventListener('click', () => { S.log = []; logEv('dash', 'info', 'Timeline cleared'); });
+function logText() { return S.log.slice().reverse().map((e) => '[' + hms(e.t) + '] ' + e.src.toUpperCase() + ' ' + e.text).join('\n'); }
+$('logCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(logText()); toast('Timeline copied'); } catch (_) { toast('Could not copy'); } });
+$('logDownload').addEventListener('click', () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([logText()], { type: 'text/plain' }));
+  a.download = 'leafbot-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+});
+window.addEventListener('resize', renderCharts);
+
+/* ---------------- start ---------------- */
+buildPlantControls();
+fillSettings();
+syncDemoTimer();
+logEv('dash', 'info', 'Dashboard started' + (cfg.demo ? ' in demo mode' : ''));
+renderAll();
+pollRobot(); pollTank();
+setInterval(pollRobot, 2000);
+setInterval(pollTank, 1000);
+setInterval(schedule, 1000);   // keeps "time at this stop" ticking
+})();
+</script>
+</body>
+</html>
